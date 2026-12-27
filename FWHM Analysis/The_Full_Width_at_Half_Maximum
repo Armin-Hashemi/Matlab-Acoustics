@@ -1,0 +1,153 @@
+
+%% ================================================================
+%  FWHM Analysis of Sound Absorption
+%  ================================================================
+%
+%  Description:
+%  This MATLAB script analyses the frequency-dependent sound
+%  absorption coefficient and evaluates the main resonance
+%  characteristics of an acoustic absorber.
+%
+%  The Full Width at Half Maximum (FWHM) method is used to
+%  determine the frequency bandwidth around the main absorption
+%  peak. Linear interpolation is applied to estimate the two
+%  half-maximum frequencies with improved accuracy.
+%
+%  Calculated Parameters:
+%    1. Maximum absorption coefficient (alpha_max)
+%    2. Resonance frequency (f_peak)
+%    3. Half-maximum absorption level (alpha_half)
+%    4. Lower half-maximum frequency (f1)
+%    5. Upper half-maximum frequency (f2)
+%    6. Full Width at Half Maximum (FWHM)
+%    7. Quality factor (Q)
+%    8. Average absorption coefficient within the FWHM range
+%
+%  Methodology:
+%    - The main absorption peak is identified from the input data.
+%    - The half-maximum level is defined as half of the peak
+%      absorption coefficient.
+%    - The lower and upper frequency limits are determined by
+%      linear interpolation on either side of the main peak.
+%    - The FWHM is calculated as the difference between these
+%      two frequency limits.
+%    - The quality factor is calculated from the resonance
+%      frequency divided by the FWHM.
+%    - The average absorption coefficient is obtained through
+%      numerical integration using the trapezoidal rule.
+%
+%  Input File:
+%    alpha_old.txt
+%
+%    Two numerical columns are required:
+%      Column 1: Frequency [Hz]
+%      Column 2: Sound absorption coefficient [-]
+%
+%    Lines beginning with '%' are treated as comments.
+%
+%  Output:
+%    - Acoustic performance parameters displayed in the
+%      MATLAB Command Window.
+%    - A plot showing the absorption spectrum, half-maximum
+%      level, and shaded FWHM frequency range.
+%
+%  Assumptions:
+%    - The input data contain a single dominant absorption peak.
+%    - The absorption curve crosses the half-maximum level
+%      on both sides of the main peak.
+%    - The frequency data are valid and contain no missing values.
+%    - Linear interpolation provides a suitable estimate of
+%      the half-maximum frequencies.
+%
+%  Authors:
+%    Armin Hashemi
+%
+%  Code Improvement:
+%    ChatGPT (OpenAI)
+%
+%  ================================================================
+
+clear;
+clc;
+close all;
+
+%% Load Data
+
+filename = 'alpha.txt';  % Name of the input file containing frequency and absorption data
+
+data = readmatrix(filename, 'CommentStyle', '%');
+
+f = data(:,1);             % Frequency [Hz]
+alpha = data(:,2);         % Absorption coefficient [-]
+
+% Sort data by frequency
+[f, idx] = sort(f);
+alpha = alpha(idx);
+
+%% Find Main Absorption Peak
+
+[alpha_max, ip] = max(alpha);
+f_peak = f(ip);
+
+% Half-maximum absorption level
+alpha_half = alpha_max/2;
+
+%% Find FWHM Limits
+
+% Left side of the peak
+i1 = find(alpha(1:ip) < alpha_half, 1, 'last');
+
+% Right side of the peak
+i2 = ip - 1 + find(alpha(ip:end) < alpha_half, 1, 'first');
+
+% Linear interpolation
+f1 = interp1(alpha([i1 i1+1]), f([i1 i1+1]), alpha_half);
+f2 = interp1(alpha([i2-1 i2]), f([i2-1 i2]), alpha_half);
+
+%% Calculate Resonance Parameters
+
+FWHM = f2 - f1;
+Q = f_peak/FWHM;
+
+% Average absorption within the FWHM range
+in_band = f > f1 & f < f2;
+
+f_band = [f1; f(in_band); f2];
+alpha_band = [alpha_half; alpha(in_band); alpha_half];
+
+mean_alpha = trapz(f_band, alpha_band)/FWHM;
+
+%% Display Results
+
+fprintf('\n========== Acoustic Performance ==========\n');
+fprintf('Peak absorption       : %.3f\n', alpha_max);
+fprintf('Resonance frequency   : %.2f Hz\n', f_peak);
+fprintf('Half-maximum level    : %.3f\n', alpha_half);
+fprintf('Lower FWHM frequency  : %.2f Hz\n', f1);
+fprintf('Upper FWHM frequency  : %.2f Hz\n', f2);
+fprintf('FWHM                  : %.2f Hz\n', FWHM);
+fprintf('Quality factor (Q)    : %.2f\n', Q);
+fprintf('Mean absorption       : %.3f\n', mean_alpha);
+fprintf('==========================================\n');
+
+%% Plot Results
+
+figure;
+hold on;
+grid on;
+
+area(f_band, alpha_band, ...
+    'FaceAlpha', 0.2, 'EdgeColor', 'none');
+
+plot(f, alpha, 'b', 'LineWidth', 1.5);
+
+yline(alpha_half, 'k--', 'Half-maximum');
+
+xlabel('Frequency (Hz)');
+ylabel('Absorption coefficient, \alpha');
+
+title(sprintf('FWHM: %.1f - %.1f Hz', f1, f2));
+
+legend('FWHM range', 'Absorption spectrum', ...
+    'Half-maximum level', ...
+    'Location', 'best');
